@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Keyboard Music Visualizer</title>
+
+<style>
+body{
+margin:0;
+overflow:hidden;
+background:black;
+font-family:sans-serif;
+}
+
+canvas{
+position:absolute;
+top:0;
+left:0;
+}
+
+#info{
+position:fixed;
+top:20px;
+left:50%;
+transform:translateX(-50%);
+color:white;
+font-size:20px;
+opacity:.7;
+}
+</style>
+</head>
+<body>
+
+<div id="info">Press Any Key 🎹</div>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let particles = [];
+let mouse = {x:0,y:0};
+
+document.addEventListener("mousemove",e=>{
+mouse.x=e.clientX;
+mouse.y=e.clientY;
+});
+
+class Particle{
+
+constructor(x,y,color,shape){
+this.x=x;
+this.y=y;
+this.vx=(Math.random()-0.5)*8;
+this.vy=(Math.random()-0.5)*8;
+this.size=Math.random()*8+4;
+this.color=color;
+this.shape=shape;
+this.life=100;
+}
+
+draw(){
+ctx.fillStyle=this.color;
+
+if(this.shape==0){
+ctx.beginPath();
+ctx.arc(this.x,this.y,this.size,0,Math.PI*2);
+ctx.fill();
+}
+
+if(this.shape==1){
+ctx.fillRect(this.x,this.y,this.size,this.size);
+}
+
+if(this.shape==2){
+ctx.beginPath();
+ctx.moveTo(this.x,this.y);
+ctx.lineTo(this.x+this.size,this.y+this.size);
+ctx.lineTo(this.x-this.size,this.y+this.size);
+ctx.fill();
+}
+}
+
+update(){
+
+this.x+=this.vx;
+this.y+=this.vy;
+
+let dx=this.x-mouse.x;
+let dy=this.y-mouse.y;
+let dist=Math.sqrt(dx*dx+dy*dy);
+
+if(dist<120){
+this.vx+=dx/dist;
+this.vy+=dy/dist;
+}
+
+this.life--;
+this.draw();
+}
+}
+
+function animate(){
+ctx.fillStyle="rgba(0,0,0,0.2)";
+ctx.fillRect(0,0,canvas.width,canvas.height);
+
+particles.forEach((p,i)=>{
+p.update();
+if(p.life<0){
+particles.splice(i,1);
+}
+});
+
+requestAnimationFrame(animate);
+}
+
+animate();
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playNote(freq){
+
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+
+osc.frequency.value=freq;
+osc.type="sine";
+
+gain.gain.setValueAtTime(.3,audioCtx.currentTime);
+gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+1);
+
+osc.start();
+osc.stop(audioCtx.currentTime+1);
+}
+
+document.addEventListener("keydown",e=>{
+
+let code=e.keyCode;
+let freq=200+(code*3);
+
+playNote(freq);
+
+let colors=[
+"#ff4d4d",
+"#4dff88",
+"#4dd2ff",
+"#ffd24d",
+"#bf80ff",
+"#ff66cc"
+];
+
+let shape=code%3;
+
+for(let i=0;i<30;i++){
+particles.push(
+new Particle(
+canvas.width/2,
+canvas.height/2,
+colors[code%colors.length],
+shape
+)
+);
+}
+});
+</script>
+
+</body>
+</html>
